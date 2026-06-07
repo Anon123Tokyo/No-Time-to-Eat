@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>午休地狱餐厅 - 黄蓝压力模拟器</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #001a4d 0%, #002060 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Quicksand', system-ui, -apple-system, 'Poppins', 'Noto Sans', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            max-width: 550px;
+            width: 100%;
+            background: #ffe89d;
+            border-radius: 64px 64px 48px 48px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255, 255, 220, 0.8);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        .status-bar {
+            background: #002060;
+            padding: 16px 24px;
+            color: #ffe89d;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            border-bottom: 3px solid #ffd966;
+        }
+
+        .time-box, .mood-box {
+            background: #001a4d;
+            padding: 6px 16px;
+            border-radius: 60px;
+            box-shadow: inset 0 1px 3px #00000033, 0 2px 3px rgba(255,232,157,0.3);
+        }
+
+        .mood-box span {
+            margin-right: 6px;
+        }
+
+        .scene {
+            background: #ffe89d;
+            padding: 20px 20px 10px 20px;
+            text-align: center;
+            min-height: 280px;
+            transition: background 0.2s;
+        }
+
+        .restaurant-gfx {
+            background: #fff0b5;
+            border-radius: 42px;
+            padding: 20px 12px;
+            box-shadow: inset 0 0 0 2px #fff8df, 0 8px 18px rgba(0,32,96,0.2);
+            margin-bottom: 12px;
+        }
+
+        .emoji-big {
+            font-size: 4.8rem;
+            filter: drop-shadow(2px 6px 8px rgba(0,32,96,0.3));
+        }
+
+        .story-text {
+            background: #ffffffdd;
+            backdrop-filter: blur(4px);
+            border-radius: 48px;
+            padding: 12px 18px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #002060;
+            margin-top: 12px;
+            border: 1px solid #ffd966;
+        }
+
+        .actions {
+            padding: 20px 24px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: #ffefc0;
+            border-top: 2px dashed #ffc857;
+        }
+
+        button {
+            background: #002060;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: bold;
+            padding: 14px 0;
+            border-radius: 60px;
+            font-family: inherit;
+            color: #ffe89d;
+            transition: 0.1s linear;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #001133;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #001133;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            transform: translateY(0);
+            cursor: not-allowed;
+            filter: grayscale(0.1);
+        }
+
+        .reset-btn {
+            background: #004080;
+            color: #ffe89d;
+            box-shadow: 0 4px 0 #001a4d;
+            margin-top: 8px;
+        }
+
+        .flavor-note {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #004080;
+            padding: 8px;
+            background: #fff0c8;
+            font-weight: 500;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(5px);}
+            15% { opacity: 1; transform: translateY(0);}
+            85% { opacity: 1; transform: translateY(0);}
+            100% { opacity: 0; transform: translateY(-5px);}
+        }
+
+        .time-warning {
+            animation: pulse 0.5s ease-in-out 2;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); color: #ffe89d;}
+            50% { transform: scale(1.1); color: #ffaa44; text-shadow: 0 0 5px #ffcc66;}
+            100% { transform: scale(1); color: #ffe89d;}
+        }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameRoot">
+    <div class="status-bar">
+        <div class="time-box">⏱️ 午休剩余: <span id="timeLeft">01:40</span></div>
+        <div class="mood-box">😐 <span id="moodValue">平静</span></div>
+    </div>
+    <div class="scene" id="sceneArea">
+        <div class="restaurant-gfx">
+            <div class="emoji-big" id="mainEmoji">🍜🏢</div>
+            <div class="story-text" id="storyText">
+                午休仅剩100分钟，你饥肠辘辘。发现一家香气诱人的小餐馆...
+            </div>
+        </div>
+    </div>
+    <div class="actions" id="actionPanel">
+        <button id="primaryBtn">🔍 走近餐馆看看</button>
+        <button id="secondaryBtn" style="display:none;">🔁 其他选择</button>
+        <button id="resetBtn" class="reset-btn">🔄 重来 / 再试一次</button>
+    </div>
+    <div class="flavor-note">
+        🕒 社畜用餐模拟器 | 争分夺秒吃饭中
+    </div>
+</div>
+
+<script>
+    // ---------- 游戏状态 ----------
+    const Phase = {
+        START: 0,           // 初始在公司，还没去餐馆
+        WALK_TO_REST: 1,    // 走近餐馆 (扣除通勤时间)
+        QUEUE: 2,           // 排队中
+        ORDERED: 3,         // 点完餐等上菜
+        EATING_FIRST: 4,    // 第一次吃到预制菜
+        FINISHED_FIRST: 5,  // 第一次吃完，第二天再访
+        SECOND_VISIT: 6,    // 第二次去餐馆（扣除通勤）
+        SECOND_ORDERED: 7,  // 第二次点完餐等菜
+        SECOND_EATING: 8    // 第二次吃到更恶心的菜
+    };
+
+    let currentPhase = Phase.START;
+    // 午休初始时间: 100分钟 = 6000秒
+    let timeSeconds = 6000;      
+    let timerInterval = null;
+    let moodIndex = 2;            // 0崩溃 1沮丧 2平静 3微饿 4愤怒 5绝望
+    const moodMap = {
+        0: "💀 崩溃",
+        1: "😭 沮丧",
+        2: "😐 平静",
+        3: "🍽️ 微饿",
+        4: "😤 愤怒",
+        5: "🤮 绝望"
+    };
+    
+    let urgeCount = 0;            // 催菜次数计数器
+    let waitingTimeout = null;    // 防止二次等待动作冲突
+    
+    // DOM 元素
+    const timeLeftSpan = document.getElementById('timeLeft');
+    const moodValueSpan = document.getElementById('moodValue');
+    const mainEmojiDiv = document.getElementById('mainEmoji');
+    const storyTextDiv = document.getElementById('storyText');
+    const primaryBtn = document.getElementById('primaryBtn');
+    const secondaryBtn = document.getElementById('secondaryBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    // ---------- 核心时间扣除函数 (单位: 分钟) ----------
+    function deductMinutes(minutes) {
+        if (minutes <= 0) return;
+        let deductedSec = minutes * 60;
+        timeSeconds = Math.max(0, timeSeconds - deductedSec);
+        updateTimeUI();
+        
+        // 显示扣除反馈动画
+        const timeBox = document.querySelector('.time-box');
+        if (timeBox) {
+            timeBox.classList.add('time-warning');
+            setTimeout(() => timeBox.classList.remove('time-warning'), 500);
+        }
+        
+        // 实时提醒扣除量
+        addTemporaryMessage(`⏰ 过去了 ${minutes} 分钟... 时间紧迫！`, false);
+        
+        // 检查是否时间耗尽
+        if (timeSeconds <= 0) {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            gameTimeout("时间耗尽，午休结束！你饿着肚子回去上班...");
+        }
+    }
+    
+    // 扣除秒数(灵活)
+    function deductSeconds(seconds) {
+        if (seconds <= 0) return;
+        timeSeconds = Math.max(0, timeSeconds - seconds);
+        updateTimeUI();
+        if (timeSeconds <= 0 && timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            gameTimeout("时间耗尽，午休结束！你饿着肚子回去上班...");
+        }
+    }
+    
+    function updateTimeUI() {
+        let mins = Math.floor(timeSeconds / 60);
+        let secs = timeSeconds % 60;
+        timeLeftSpan.innerText = `${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+        
+        // 少于10分钟警告样式
+        if (timeSeconds <= 600) {
+            timeLeftSpan.style.color = "#ffaa66";
+            timeLeftSpan.style.textShadow = "0 0 4px #ff884d";
+        } else {
+            timeLeftSpan.style.color = "#ffe89d";
+            timeLeftSpan.style.textShadow = "none";
+        }
+    }
+
+    function setMood(level) {
+        moodIndex = Math.min(5, Math.max(0, level));
+        moodValueSpan.innerText = moodMap[moodIndex];
+        const moodBox = document.querySelector('.mood-box');
+        if (moodBox) {
+            moodBox.style.transform = "scale(1.05)";
+            setTimeout(() => { if(moodBox) moodBox.style.transform = "scale(1)"; }, 150);
+        }
+    }
+
+    function modifyMood(delta) {
+        setMood(moodIndex + delta);
+    }
+
+    let tempMsgTimeout = null;
+    function addTemporaryMessage(msg, isUrgent = false) {
+        const oldText = storyTextDiv.innerHTML;
+        storyTextDiv.innerHTML = `<span style="display:inline-block; animation: fadeInOut 2s ease; ${isUrgent ? 'color:#c0392b; font-weight:bold;' : 'color:#004080;'}'}">⚠️ ${msg}</span><br><span style="font-size:0.7rem; opacity:0.8;">⌛ ${oldText.substring(0, 80)}</span>`;
+        if (tempMsgTimeout) clearTimeout(tempMsgTimeout);
+        tempMsgTimeout = setTimeout(() => {
+            refreshStoryByPhase();
+            tempMsgTimeout = null;
+        }, 2000);
+    }
+
+    // 根据阶段刷新主界面文案与按钮
+    function refreshStoryByPhase() {
+        let story = "";
+        let mainEmoji = "";
+        let primaryText = "";
+        let secondaryText = "";
+        let secondaryVisible = false;
+        
+        switch(currentPhase) {
+            case Phase.START:
+                story = "🏢 午休时间到了！你只有100分钟（1小时40分）吃饭。公司附近有家「锅气小厨」看起来不错。要出发吗？(路上会花5分钟)";
+                mainEmoji = "🏃‍♂️🍱";
+                primaryText = "🚶 出发去餐馆 (+5分钟通勤)";
+                secondaryVisible = false;
+                break;
+            case Phase.WALK_TO_REST:
+                story = "🚶‍♂️ 你步行5分钟到达餐馆门口。门口排着可怕的长队，一眼望不到头！至少得等40分钟才能入座。";
+                mainEmoji = "🚪👥⏳";
+                primaryText = "😤 忍了！排队等位 (预计40分钟)";
+                secondaryText = "💔 放弃离开 (白跑一趟，但可买便利店)";
+                secondaryVisible = true;
+                break;
+            case Phase.QUEUE:
+                story = "👥 你在队伍里煎熬等待... 终于轮到你了！入座后你快速点了一份「秘制红烧牛腩饭」。然而厨房出餐极慢，已经过了15分钟还没上菜！";
+                mainEmoji = "🍛⏳🥵";
+                primaryText = "🙋 催促服务员 (可能有用)";
+                secondaryText = "😑 佛系继续等 (再等30分钟自动上菜)";
+                secondaryVisible = true;
+                break;
+            case Phase.ORDERED:
+                story = "⏲️ 你正等待那份牛腩饭... 午休时间一分一秒过去。";
+                mainEmoji = "⏳🍽️😩";
+                primaryText = "🙋 催促服务员";
+                secondaryText = "😖 继续忍耐等待";
+                secondaryVisible = true;
+                break;
+            case Phase.EATING_FIRST:
+                story = "🍽️ 菜终于上了！你饿坏了，赶紧吃了一口... 天啊！温温的，肉质又柴又腥，满满的冷冻预制菜味道，食材不新鲜！🤢 你硬着头皮吃完，心情跌落谷底。";
+                mainEmoji = "😩🍛🧊";
+                primaryText = "😭 结账离开 (午休悲剧结束)";
+                secondaryVisible = false;
+                break;
+            case Phase.FINISHED_FIRST:
+                story = "😫 你沮丧地回到公司，但心有不甘。第二天午休，你再次走到这家餐馆（再次花费5分钟通勤）。不信邪，再点同款试试？";
+                mainEmoji = "🤔🔄🏚️";
+                primaryText = "🔁 再次走进餐馆 (花费5分钟)";
+                secondaryVisible = false;
+                break;
+            case Phase.SECOND_VISIT:
+                story = "🍜 再次踏进「锅气小厨」，店里人少了些。你咬咬牙点了同样的「秘制红烧牛腩饭」—— 这次会好吃点吗？";
+                mainEmoji = "🧐📋🔄";
+                primaryText = "🍚 点餐 (等餐预计30分钟)";
+                secondaryVisible = false;
+                break;
+            case Phase.SECOND_ORDERED:
+                story = "⏲️ 等待中... 服务员慢悠悠，你感觉这次厨房更敷衍。";
+                mainEmoji = "⏳🤨🥴";
+                primaryText = "😑 等待上菜 (自动扣30分钟)";
+                secondaryVisible = false;
+                break;
+            case Phase.SECOND_EATING:
+                story = "🥢 菜上桌了！你鼓起勇气吃了一口... 呕！比上次还要难吃！牛腩硬得像皮鞋，调味奇怪，还有股酸味！预制菜究极形态！🤮 你彻底绝望，浪费了整个午休。";
+                mainEmoji = "🤮🍽️💢";
+                primaryText = "💀 结束这场噩梦";
+                secondaryVisible = false;
+                break;
+            default: break;
+        }
+        
+        storyTextDiv.innerHTML = story;
+        mainEmojiDiv.innerHTML = mainEmoji;
+        primaryBtn.innerText = primaryText;
+        
+        if (secondaryVisible) {
+            secondaryBtn.style.display = "block";
+            secondaryBtn.innerText = secondaryText;
+        } else {
+            secondaryBtn.style.display = "none";
+        }
+        
+        primaryBtn.disabled = false;
+        secondaryBtn.disabled = false;
+    }
+    
+    // 游戏提前结束
+    function gameTimeout(customMsg = null) {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        let msg = customMsg || "午休时间结束，你饿着肚子回去面对下午的工作。游戏结束。";
+        storyTextDiv.innerHTML = `⏰ ${msg}<br><br>点击「重来」体验不同的午餐悲剧。`;
+        mainEmojiDiv.innerHTML = "⌛😵💼";
+        disableButtons(true);
+        primaryBtn.style.display = "none";
+        secondaryBtn.style.display = "none";
+        resetBtn.style.display = "block";
+    }
+    
+    function disableButtons(disabled) {
+        primaryBtn.disabled = disabled;
+        secondaryBtn.disabled = disabled;
+    }
+    
+    // 停止任何等待计时器残留
+    function clearWaitingTimeouts() {
+        if (waitingTimeout) {
+            clearTimeout(waitingTimeout);
+            waitingTimeout = null;
+        }
+    }
+    
+    // ---------- 主要交互逻辑 ----------
+    function onPrimaryAction() {
+        if (primaryBtn.disabled) return;
+        primaryBtn.disabled = true;
+        if (secondaryBtn.style.display !== "none") secondaryBtn.disabled = true;
+        clearWaitingTimeouts();
+        
+        switch(currentPhase) {
+            case Phase.START:
+                // 出发去餐馆: 扣除5分钟通勤
+                deductMinutes(5);
+                currentPhase = Phase.WALK_TO_REST;
+                modifyMood(0); // 不变
+                refreshStoryByPhase();
+                break;
+            case Phase.WALK_TO_REST:
+                // 选择排队：扣除40分钟排队时间
+                deductMinutes(40);
+                currentPhase = Phase.QUEUE;
+                modifyMood(2); // 排队让心情变差
+                setMood(Math.min(4, moodIndex+1));
+                refreshStoryByPhase();
+                break;
+            case Phase.QUEUE:
+                // 催促服务员 (进入ordered阶段但未上菜)
+                currentPhase = Phase.ORDERED;
+                urgeCount = 0;
+                refreshStoryByPhase();
+                addTemporaryMessage("你催促服务员，他说「已经在做了」，但你依旧没看到菜。", false);
+                modifyMood(1);
+                break;
+            case Phase.ORDERED:
+                // 催促操作
+                handleUrgeWaiter();
+                break;
+            case Phase.EATING_FIRST:
+                // 第一次吃完 -> 第二天剧情
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                currentPhase = Phase.FINISHED_FIRST;
+                // 重置时间为新的一天100分钟 (6000秒)
+                timeSeconds = 6000;
+                updateTimeUI();
+                setMood(3); // 微饿+不服
+                refreshStoryByPhase();
+                break;
+            case Phase.FINISHED_FIRST:
+                // 再次前往餐馆: 扣5分钟通勤
+                deductMinutes(5);
+                currentPhase = Phase.SECOND_VISIT;
+                modifyMood(0);
+                refreshStoryByPhase();
+                break;
+            case Phase.SECOND_VISIT:
+                // 点餐，进入等餐阶段
+                currentPhase = Phase.SECOND_ORDERED;
+                refreshStoryByPhase();
+                addTemporaryMessage("你点了同款牛腩饭，服务员面无表情记下。", false);
+                modifyMood(1);
+                break;
+            case Phase.SECOND_ORDERED:
+                // 等待上菜 -> 自动扣除30分钟等餐时间
+                deductMinutes(30);
+                currentPhase = Phase.SECOND_EATING;
+                modifyMood(2);
+                setMood(5);
+                refreshStoryByPhase();
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                break;
+            case Phase.SECOND_EATING:
+                gameTimeout("你被预制菜彻底击垮，午休变成了噩梦。");
+                break;
+            default: break;
+        }
+        
+        primaryBtn.disabled = false;
+        if (secondaryBtn.style.display !== "none") secondaryBtn.disabled = false;
+        
+        // 检查时间耗尽后续自动结束
+        if (timeSeconds <= 0 && currentPhase !== Phase.FINISHED_FIRST && currentPhase !== Phase.SECOND_EATING) {
+            gameTimeout("时间不够了，你没能完成午餐...");
+        }
+    }
+    
+    // 催菜逻辑（上菜条件：催2次或佛系等待触发）
+    function handleUrgeWaiter() {
+        if (currentPhase !== Phase.ORDERED) return;
+        
+        urgeCount++;
+        addTemporaryMessage(`👨‍🍳 服务员: 「已经在做了，请再等等。」(第${urgeCount}次催促)`, true);
+        modifyMood(1);
+        
+        if (urgeCount >= 2) {
+            // 第二次催菜，终于上菜，但额外扣除等餐时间15分钟（暗示拖延）
+            deductMinutes(15);
+            storyTextDiv.innerHTML = "😤 催了两次后，服务员终于端上菜！但午休所剩无几...";
+            mainEmojiDiv.innerHTML = "🍛😡";
+            primaryBtn.disabled = true;
+            secondaryBtn.disabled = true;
+            setTimeout(() => {
+                currentPhase = Phase.EATING_FIRST;
+                refreshStoryByPhase();
+                modifyMood(2);
+                setMood(Math.min(5, moodIndex+2));
+                urgeCount = 0;
+                primaryBtn.disabled = false;
+                if (secondaryBtn.style.display !== "none") secondaryBtn.disabled = false;
+                // 检查时间是否用完
+                if (timeSeconds <= 0) gameTimeout("菜上了，但午休已经结束，你只能匆匆扒两口...");
+            }, 800);
+        } else {
+            // 未上菜状态保持不变
+            refreshStoryByPhase();
+        }
+    }
+    
+    // 副按钮逻辑
+    function onSecondaryAction() {
+        if (secondaryBtn.style.display === "none") return;
+        secondaryBtn.disabled = true;
+        clearWaitingTimeouts();
+        
+        switch(currentPhase) {
+            case Phase.WALK_TO_REST:
+                // 放弃餐馆，去买便利店
+                deductMinutes(15);  // 浪费了来回+买饭团时间
+                storyTextDiv.innerHTML = "😭 你放弃排队，跑去便利店买了个饭团。午休在压抑中度过，心情很差。游戏结束。";
+                mainEmojiDiv.innerHTML = "🍙😞💔";
+                disableButtons(true);
+                secondaryBtn.style.display = "none";
+                primaryBtn.style.display = "none";
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                break;
+            case Phase.QUEUE:
+                // 佛系等餐: 额外扣除30分钟，然后直接上菜进入EATING_FIRST
+                deductMinutes(30);
+                addTemporaryMessage("你忍着不催，半小时后终于上菜了...", true);
+                currentPhase = Phase.EATING_FIRST;
+                modifyMood(2);
+                setMood(Math.min(5, moodIndex+2));
+                refreshStoryByPhase();
+                if (timeSeconds <= 0) gameTimeout("菜上了，可午休已经结束...");
+                break;
+            case Phase.ORDERED:
+                // 继续忍耐等餐 (直接扣除20分钟跳转到上菜)
+                deductMinutes(20);
+                addTemporaryMessage("漫长的等待... 菜终于来了！", false);
+                currentPhase = Phase.EATING_FIRST;
+                modifyMood(1);
+                setMood(Math.min(5, moodIndex+1));
+                refreshStoryByPhase();
+                if (timeSeconds <= 0) gameTimeout("吃上饭时午休已结束...");
+                break;
+            default:
+                break;
+        }
+        
+        secondaryBtn.disabled = false;
+    }
+    
+    // 重置完整游戏
+    function fullReset() {
+        clearWaitingTimeouts();
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        timeSeconds = 6000;     // 100分钟开始
+        currentPhase = Phase.START;
+        setMood(2);
+        urgeCount = 0;
+        updateTimeUI();
+        refreshStoryByPhase();
+        primaryBtn.style.display = "block";
+        secondaryBtn.style.display = "none";
+        primaryBtn.disabled = false;
+        secondaryBtn.disabled = false;
+    }
+    
+    // 事件绑定
+    primaryBtn.addEventListener('click', onPrimaryAction);
+    secondaryBtn.addEventListener('click', onSecondaryAction);
+    resetBtn.addEventListener('click', () => { fullReset(); });
+    
+    // 初始化
+    fullReset();
+    
+    // 添加动画样式
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(5px);}
+            15% { opacity: 1; transform: translateY(0);}
+            85% { opacity: 1; transform: translateY(0);}
+            100% { opacity: 0; transform: translateY(-5px);}
+        }
+    `;
+    document.head.appendChild(style);
+</script>
+</body>
+</html>
